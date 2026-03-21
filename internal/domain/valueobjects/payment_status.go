@@ -16,13 +16,13 @@ func (p PaymentStatus) IsFinal() bool {
 	return p == PayCompleted || p == PayFailed || p == PayReversed || p == PayCancelled
 }
 
-// CanTransitionTo enforces the valid payment state machine.
 func (p PaymentStatus) CanTransitionTo(next PaymentStatus) bool {
 	allowed := map[PaymentStatus][]PaymentStatus{
 		PayInitiated:  {PayPending, PayFailed, PayCancelled},
-		PayPending:    {PayProcessing, PayFailed, PayCancelled},
+		PayPending:    {PayProcessing, PayCompleted, PayFailed, PayCancelled},
 		PayProcessing: {PayCompleted, PayFailed, PayReversed},
 		PayCompleted:  {PayReversed},
+		///PayFailed, PayCancelled, PayReversed are terminal — no outbound edges.
 	}
 	for _, s := range allowed[p] {
 		if s == next {

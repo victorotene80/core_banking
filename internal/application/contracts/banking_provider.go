@@ -13,6 +13,7 @@ type BankingProvider interface {
 	InitiateTransfer(ctx context.Context, in BankTransferInput) (*BankTransferResponse, error)
 	GetTransferStatus(ctx context.Context, paymentReference string) (*BankTransferStatus, error)
 	ParseDisbursementWebhook(payload []byte, signature string) (*DisbursementWebhookResult, error)
+	GetWalletBalance(ctx context.Context, accountNumber string) (int64, error)
 }
 
 type CreateVirtualAccountInput struct {
@@ -66,4 +67,16 @@ type DisbursementWebhookResult struct {
 	AmountMinor int64
 	FeeMinor    int64
 	Currency    vo.CurrencyCode
+	Comment     string
+}
+
+type CollectionWebhookResult struct {
+	EventType        string
+	TransactionRef   string
+	AccountReference string
+	AmountMinor      int64
+	Currency         vo.CurrencyCode
+	AccountNumber    string
+	BankCode         string
+	SettledMinor     int64
 }

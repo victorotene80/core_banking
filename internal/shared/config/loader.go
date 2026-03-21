@@ -8,9 +8,13 @@ import (
 	"time"
 )
 
-
 func Load() (*Config, error) {
 	fincra, err := loadFincra()
+	if err != nil {
+		return nil, err
+	}
+
+	database, err := loadDatabase()
 	if err != nil {
 		return nil, err
 	}
@@ -25,10 +29,35 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	exchangerate, err := loadExchangeRate()
+	if err != nil {
+		return nil, err
+	}
+
 	return &Config{
-		Fincra: fincra,
-		NIMC:   nimc,
-		Monnify: monnify,
+		Fincra:       fincra,
+		NIMC:         nimc,
+		Monnify:      monnify,
+		ExchangeRate: exchangerate,
+		Database:     database,
+	}, nil
+}
+
+func loadExchangeRate() (ExchangeRateConfig, error) {
+
+	baseUrl, err := getString("EXCHANGE_RATE_BASE_URL")
+	if err != nil {
+		return ExchangeRateConfig{}, err
+	}
+
+	apiKey, err := getString("EXCHANGE_RATE_API_KEY")
+	if err != nil {
+		return ExchangeRateConfig{}, err
+	}
+
+	return ExchangeRateConfig{
+		BaseURL: baseUrl,
+		APIKey:  apiKey,
 	}, nil
 }
 
@@ -108,6 +137,45 @@ func loadNIMC() (NIMCConfig, error) {
 	}, nil
 }
 
+func loadDatabase() (DatabaseConfig, error) {
+	host, err := getString("DB_HOST")
+	if err != nil {
+		return DatabaseConfig{}, err
+	}
+
+	port, err := getInt("DB_PORT")
+	if err != nil {
+		return DatabaseConfig{}, err
+	}
+
+	user, err := getString("DB_USER")
+	if err != nil {
+		return DatabaseConfig{}, err
+	}
+
+	password, err := getString("DB_PASSWORD")
+	if err != nil {
+		return DatabaseConfig{}, err
+	}
+
+	name, err := getString("DB_NAME")
+	if err != nil {
+		return DatabaseConfig{}, err
+	}
+
+	return DatabaseConfig{
+		Host:         host,
+		Port:         port,
+		User:         user,
+		Password:     password,
+		Name:         name,
+		SSLMode:      getStringOrDefault("DB_SSLMODE", "disable"),
+		MaxOpenConns: getIntOrDefault("DB_MAX_OPEN", 10),
+		MaxIdleConns: getIntOrDefault("DB_MAX_IDLE", 5),
+		MaxLifetime:  getIntOrDefault("DB_MAX_LIFETIME", 300),
+	}, nil
+}
+
 func loadFincra() (FincraConfig, error) {
 	baseURL, err := getString("FINCRA_BASE_URL")
 	if err != nil {
@@ -133,7 +201,7 @@ func loadFincra() (FincraConfig, error) {
 		BaseURL:                 baseURL,
 		APIKey:                  apiKey,
 		BVNVerificationEndpoint: bvnVerificationEndpoint,
-		BusinessID: businessID,
+		BusinessID:              businessID,
 	}, nil
 }
 

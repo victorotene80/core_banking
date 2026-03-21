@@ -5,7 +5,6 @@ import (
 
 	"github.com/victorotene80/core_banking/internal/domain/enums"
 	"github.com/victorotene80/core_banking/internal/domain/events"
-
 	vo "github.com/victorotene80/core_banking/internal/domain/valueobjects"
 )
 

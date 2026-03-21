@@ -88,6 +88,13 @@ func (p *Provider) BaseURL() string                                  { return p.
 func (p *Provider) IsActive() bool                                   { return p.isActive }
 func (p *Provider) SettlementAccounts() []entities.SettlementAccount { return p.settlementAccounts }
 func (p *Provider) Webhooks() []entities.ProviderWebhook             { return p.webhooks }
+func (p *Provider) Config() map[string]any {
+	return p.config
+}
+func (p *Provider) SetConfig(cfg map[string]any) {
+	p.config = cfg
+	p.updatedAt = time.Now().UTC()
+}
 
 func (p *Provider) AddSettlementAccount(sa entities.SettlementAccount) error {
 	if !p.isActive {

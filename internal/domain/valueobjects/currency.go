@@ -14,6 +14,7 @@ const (
 	USD CurrencyCode = "USD"
 	GBP CurrencyCode = "GBP"
 	EUR CurrencyCode = "EUR"
+	GHS CurrencyCode = "GHS"
 )
 
 func NewCurrencyCode(s string) (CurrencyCode, error) {

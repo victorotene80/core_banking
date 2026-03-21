@@ -13,34 +13,34 @@ import (
 type Wallet struct {
 	*AggregateRoot
 
-	walletNumber       vo.WalletNumber
-	customerID         string
-	productID          string
-	currency           vo.CurrencyCode
-	ledgerBalance      vo.Money // total book balance
-	availableBalance   vo.Money // ledger minus goal-locked funds
-	blockedBalance     vo.Money // funds under active holds
-	currentBalanceCap  *vo.Money
-	currentDailyCap    *vo.Money
-	status             vo.WalletStatus
-	frozenAt           *time.Time
-	frozenReason       string
-	closedAt           *time.Time
-	closeReason        string
-	allowDebit         bool
-	allowCredit        bool
-	pushNotifications  bool
-	glAccountID        vo.GLCode
-	openedAt           time.Time
-	lastTxnAt          *time.Time
-	virtualAccounts    []entities.VirtualAccount
-	holds              []entities.WalletHold
-	savingsGoals       []entities.SavingsGoal
-	transactions       []entities.WalletTransaction
-	accruals           []entities.InterestAccrual
-	createdAt          time.Time
-	updatedAt          time.Time
-	deletedAt          *time.Time
+	walletNumber      vo.WalletNumber
+	customerID        string
+	productID         string
+	currency          vo.CurrencyCode
+	ledgerBalance     vo.Money 
+	availableBalance  vo.Money 
+	blockedBalance    vo.Money 
+	currentBalanceCap *vo.Money
+	currentDailyCap   *vo.Money
+	status            vo.WalletStatus
+	frozenAt          *time.Time
+	frozenReason      string
+	closedAt          *time.Time
+	closeReason       string
+	allowDebit        bool
+	allowCredit       bool
+	pushNotifications bool
+	glAccountID       vo.GLCode
+	openedAt          time.Time
+	lastTxnAt         *time.Time
+	virtualAccounts   []entities.VirtualAccount
+	holds             []entities.WalletHold
+	savingsGoals      []entities.SavingsGoal
+	transactions      []entities.WalletTransaction
+	accruals          []entities.InterestAccrual
+	createdAt         time.Time
+	updatedAt         time.Time
+	deletedAt         *time.Time
 }
 
 func NewWalletAggregate(
@@ -54,22 +54,22 @@ func NewWalletAggregate(
 	zero := vo.ZeroMoney(currency)
 
 	w := &Wallet{
-		AggregateRoot:    NewAggregateRoot(id, 0),
-		walletNumber:     number,
-		customerID:       customerID,
-		productID:        productID,
-		currency:         currency,
-		ledgerBalance:    zero,
-		availableBalance: zero,
-		blockedBalance:   zero,
-		status:           vo.WalletActive,
-		allowDebit:       true,
-		allowCredit:      true,
+		AggregateRoot:     NewAggregateRoot(id, 0),
+		walletNumber:      number,
+		customerID:        customerID,
+		productID:         productID,
+		currency:          currency,
+		ledgerBalance:     zero,
+		availableBalance:  zero,
+		blockedBalance:    zero,
+		status:            vo.WalletActive,
+		allowDebit:        true,
+		allowCredit:       true,
 		pushNotifications: true,
-		glAccountID:      glAccountID,
-		openedAt:         now,
-		createdAt:        now,
-		updatedAt:        now,
+		glAccountID:       glAccountID,
+		openedAt:          now,
+		createdAt:         now,
+		updatedAt:         now,
 	}
 
 	w.RaiseEvent(types.NewWalletOpenedEvent(
@@ -117,26 +117,31 @@ func ReconstituteWalletAggregate(
 	return w
 }
 
-func (w *Wallet) WalletNumber() vo.WalletNumber                  { return w.walletNumber }
-func (w *Wallet) CustomerID() string                             { return w.customerID }
-func (w *Wallet) ProductID() string                              { return w.productID }
-func (w *Wallet) Currency() vo.CurrencyCode                      { return w.currency }
-func (w *Wallet) LedgerBalance() vo.Money                        { return w.ledgerBalance }
-func (w *Wallet) AvailableBalance() vo.Money                     { return w.availableBalance }
-func (w *Wallet) BlockedBalance() vo.Money                       { return w.blockedBalance }
-func (w *Wallet) CurrentBalanceCap() *vo.Money                   { return w.currentBalanceCap }
-func (w *Wallet) CurrentDailyCap() *vo.Money                     { return w.currentDailyCap }
-func (w *Wallet) Status() vo.WalletStatus                        { return w.status }
-func (w *Wallet) AllowDebit() bool                               { return w.allowDebit }
-func (w *Wallet) AllowCredit() bool                              { return w.allowCredit }
-func (w *Wallet) GLAccountID() vo.GLCode                            { return w.glAccountID }
-func (w *Wallet) OpenedAt() time.Time                            { return w.openedAt }
-func (w *Wallet) LastTxnAt() *time.Time                          { return w.lastTxnAt }
-func (w *Wallet) VirtualAccounts() []entities.VirtualAccount     { return w.virtualAccounts }
-func (w *Wallet) SavingsGoals() []entities.SavingsGoal           { return w.savingsGoals }
-func (w *Wallet) Transactions() []entities.WalletTransaction     { return w.transactions }
-func (w *Wallet) Accruals() []entities.InterestAccrual           { return w.accruals }
-func (w *Wallet) IsDeleted() bool                                { return w.deletedAt != nil }
+func (w *Wallet) WalletNumber() vo.WalletNumber              { return w.walletNumber }
+func (w *Wallet) CustomerID() string                         { return w.customerID }
+func (w *Wallet) ProductID() string                          { return w.productID }
+func (w *Wallet) Currency() vo.CurrencyCode                  { return w.currency }
+func (w *Wallet) LedgerBalance() vo.Money                    { return w.ledgerBalance }
+func (w *Wallet) AvailableBalance() vo.Money                 { return w.availableBalance }
+func (w *Wallet) BlockedBalance() vo.Money                   { return w.blockedBalance }
+func (w *Wallet) CurrentBalanceCap() *vo.Money               { return w.currentBalanceCap }
+func (w *Wallet) CurrentDailyCap() *vo.Money                 { return w.currentDailyCap }
+func (w *Wallet) Status() vo.WalletStatus                    { return w.status }
+func (w *Wallet) AllowDebit() bool                           { return w.allowDebit }
+func (w *Wallet) AllowCredit() bool                          { return w.allowCredit }
+func (w *Wallet) GLAccountID() vo.GLCode                     { return w.glAccountID }
+func (w *Wallet) OpenedAt() time.Time                        { return w.openedAt }
+func (w *Wallet) LastTxnAt() *time.Time                      { return w.lastTxnAt }
+func (w *Wallet) VirtualAccounts() []entities.VirtualAccount { return w.virtualAccounts }
+func (w *Wallet) SavingsGoals() []entities.SavingsGoal       { return w.savingsGoals }
+func (w *Wallet) Transactions() []entities.WalletTransaction { return w.transactions }
+func (w *Wallet) Accruals() []entities.InterestAccrual       { return w.accruals }
+func (w *Wallet) IsDeleted() bool                            { return w.deletedAt != nil }
+func (w *Wallet) FrozenAt() *time.Time    { return w.frozenAt }
+func (w *Wallet) FrozenReason() string    { return w.frozenReason }
+func (w *Wallet) ClosedAt() *time.Time    { return w.closedAt }
+func (w *Wallet) CloseReason() string     { return w.closeReason }
+func (w *Wallet) PushNotifications() bool { return w.pushNotifications }
 
 // ActiveHolds returns only the unreleased holds.
 func (w *Wallet) ActiveHolds() []entities.WalletHold {
@@ -261,7 +266,11 @@ func (w *Wallet) ApplyDebit(amount vo.Money) error {
 }
 
 // PlaceHold reserves funds without posting a ledger entry.
-func (w *Wallet) PlaceHold(hold entities.WalletHold) error {
+func (w *Wallet) PlaceHold(hold *entities.WalletHold) error {
+	if hold == nil {
+		return fmt.Errorf("hold is nil")
+	}
+
 	if err := w.GuardDebit(hold.Amount()); err != nil {
 		return fmt.Errorf("cannot place hold: %w", err)
 	}
@@ -272,13 +281,13 @@ func (w *Wallet) PlaceHold(hold entities.WalletHold) error {
 	}
 
 	w.blockedBalance = newBlocked
-	w.holds = append(w.holds, hold)
+	w.holds = append(w.holds, *hold)
 	w.updatedAt = time.Now().UTC()
 	return nil
 }
 
 // ReleaseHold frees previously blocked funds.
-func (w *Wallet) ReleaseHold(holdID string, releasedBy *string) error {
+func (w *Wallet) ReleaseHold(holdID string, releasedBy vo.Actor) error {
 	for i := range w.holds {
 		if w.holds[i].ID() == holdID {
 			if err := w.holds[i].Release(releasedBy); err != nil {
@@ -420,3 +429,29 @@ func (w *Wallet) LoadChildren(
 	w.transactions = txns
 	w.accruals = accruals
 }
+
+func (w *Wallet) RestoreFreezeState(frozenAt time.Time, reason string) {
+	w.frozenAt = &frozenAt
+	w.frozenReason = reason
+}
+
+// RestoreCloseState rehydrates closed_at / close_reason from the DB row.
+func (w *Wallet) RestoreCloseState(closedAt time.Time, reason string) {
+	w.closedAt = &closedAt
+	w.closeReason = reason
+}
+ 
+// RestoreLastTxnAt rehydrates last_txn_at from the DB row.
+func (w *Wallet) RestoreLastTxnAt(t time.Time) {
+	w.lastTxnAt = &t
+}
+ 
+// RestorePushNotifications rehydrates push_notifications from the DB row.
+func (w *Wallet) RestorePushNotifications(enabled bool) {
+	w.pushNotifications = enabled
+}
+
+func (w *Wallet) CreatedAt() time.Time { return w.createdAt }
+ 
+// UpdatedAt returns the instant of the last write.
+func (w *Wallet) UpdatedAt() time.Time { return w.updatedAt }

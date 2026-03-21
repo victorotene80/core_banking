@@ -90,21 +90,41 @@ func ReconstituteJournalAggregate(
 	}
 }
 
-func (j *Journal) JournalRef() vo.JournalRef  { return j.journalRef }
-func (j *Journal) Description() string        { return j.description }
-func (j *Journal) SourceType() string         { return j.sourceType }
-func (j *Journal) SourceID() *string          { return j.sourceID }
-func (j *Journal) Currency() vo.CurrencyCode  { return j.currency }
-func (j *Journal) TotalDebit() vo.Money       { return j.totalDebit }
-func (j *Journal) TotalCredit() vo.Money      { return j.totalCredit }
-func (j *Journal) ValueDate() time.Time       { return j.valueDate }
-func (j *Journal) Status() enums.JournalStatus   { return j.status }
-func (j *Journal) PostedAt() *time.Time       { return j.postedAt }
-func (j *Journal) PostedBy() *string          { return j.postedBy }
+func (j *Journal) JournalRef() vo.JournalRef        { return j.journalRef }
+func (j *Journal) Description() string              { return j.description }
+func (j *Journal) SourceType() string               { return j.sourceType }
+func (j *Journal) SourceID() *string                { return j.sourceID }
+func (j *Journal) Currency() vo.CurrencyCode        { return j.currency }
+func (j *Journal) TotalDebit() vo.Money             { return j.totalDebit }
+func (j *Journal) TotalCredit() vo.Money            { return j.totalCredit }
+func (j *Journal) ValueDate() time.Time             { return j.valueDate }
+func (j *Journal) Status() enums.JournalStatus      { return j.status }
+func (j *Journal) PostedAt() *time.Time             { return j.postedAt }
+func (j *Journal) PostedBy() *string                { return j.postedBy }
 func (j *Journal) Entries() []entities.JournalEntry { return j.entries }
-func (j *Journal) IsDraft() bool              { return j.status == enums.JournalDraft }
-func (j *Journal) IsPosted() bool             { return j.status == enums.JournalPosted }
-func (j *Journal) IsReversed() bool           { return j.status == enums.JournalReversed }
+func (j *Journal) IsDraft() bool                    { return j.status == enums.JournalDraft }
+func (j *Journal) IsPosted() bool                   { return j.status == enums.JournalPosted }
+func (j *Journal) IsReversed() bool                 { return j.status == enums.JournalReversed }
+func (j *Journal) ReversedByJournalID() *string     { return j.reversedByJournalID }
+func (j *Journal) RestoreSourceID(id *string) {
+	j.sourceID = id
+}
+func (j *Journal) RestoreValueDate(d time.Time) {
+	j.valueDate = d
+}
+func (j *Journal) RestorePostState(postedAt *time.Time, postedBy *string) {
+	j.postedAt = postedAt
+	j.postedBy = postedBy
+}
+func (j *Journal) RestoreReversedByJournalID(id *string) {
+	j.reversedByJournalID = id
+}
+func (j *Journal) RestoreCreatedBy(id *string) {
+	j.createdBy = id
+}
+func (j *Journal) CreatedAt() time.Time { return j.createdAt }
+func (j *Journal) UpdatedAt() time.Time { return j.updatedAt }
+func (j *Journal) CreatedBy() *string   { return j.createdBy }
 
 func (j *Journal) AddEntry(entry entities.JournalEntry) error {
 	if !j.IsDraft() {
@@ -126,7 +146,25 @@ func (j *Journal) AddEntry(entry entities.JournalEntry) error {
 	return nil
 }
 
-func (j *Journal) Post(postedBy *string) error {
+// Post validates, balances, and posts the journal.
+//
+// The wallets parameter maps walletID → *Wallet for every wallet referenced
+// by a wallet entry (entry.WalletID() != nil) in this journal.
+//
+// For each wallet entry:
+//   - Debit  → calls wallet.ApplyDebit(entry.Amount())
+//   - Credit → calls wallet.ApplyCredit(entry.Amount())
+//
+// GL entries (entry.WalletID() == nil) are skipped — their balances are
+// updated by the persistence layer when the entry row is inserted.
+//
+// Pass an empty map (map[string]*Wallet{}) for journals that have no wallet
+// entries (e.g. GL-only sync/clearing journals).
+//
+// CALL THIS INSIDE the UnitOfWork transaction. If any DB write fails,
+// the transaction rolls back and the in-memory balance changes are discarded
+// along with it (the wallet aggregate will be garbage-collected).
+func (j *Journal) Post(postedBy *string, wallets map[string]*Wallet) error {
 	if !j.IsDraft() {
 		return fmt.Errorf("only a draft journal can be posted; current status: %s", j.status)
 	}
@@ -136,10 +174,42 @@ func (j *Journal) Post(postedBy *string) error {
 	if !j.totalDebit.Equals(j.totalCredit) {
 		return fmt.Errorf(
 			"journal %s is unbalanced: debits=%s, credits=%s",
-			j.journalRef,
-			j.totalDebit,
-			j.totalCredit,
+			j.journalRef, j.totalDebit, j.totalCredit,
 		)
+	}
+
+	// Apply balance changes to every wallet-targeted entry.
+	// GL entries (gl_account_id set, wallet_id nil) are skipped —
+	// the DB layer handles GL balance updates on INSERT.
+	for _, entry := range j.entries {
+		walletID := entry.WalletID()
+		if walletID == nil {
+			continue // GL entry — skip
+		}
+
+		w, ok := wallets[*walletID]
+		if !ok {
+			return fmt.Errorf(
+				"journal %s references wallet %s which was not provided to Post() — "+
+					"add it to the wallets map before calling Post()",
+				j.journalRef, *walletID,
+			)
+		}
+
+		switch entry.DC() {
+		case enums.Debit:
+			if err := w.ApplyDebit(entry.Amount()); err != nil {
+				return fmt.Errorf(
+					"journal post: apply debit to wallet %s: %w", *walletID, err,
+				)
+			}
+		case enums.Credit:
+			if err := w.ApplyCredit(entry.Amount()); err != nil {
+				return fmt.Errorf(
+					"journal post: apply credit to wallet %s: %w", *walletID, err,
+				)
+			}
+		}
 	}
 
 	now := time.Now().UTC()
@@ -184,6 +254,8 @@ func (j *Journal) LoadEntries(entries []entities.JournalEntry) {
 	j.entries = entries
 }
 
+// ── GLAccountAggregate ────────────────────────────────────────────────────────
+
 type GLAccountAggregate struct {
 	*AggregateRoot
 	account *entities.GLAccount
@@ -204,7 +276,8 @@ func (g *GLAccountAggregate) ApplyPosting(dc enums.DC, amount vo.Money) error {
 
 func (g *GLAccountAggregate) Deactivate() error {
 	if g.account.IsSystem() {
-		return fmt.Errorf("GL %s is a system account and cannot be deactivated", g.account.GLCode())
+		return fmt.Errorf("GL %s is a system account and cannot be deactivated",
+			g.account.GLCode())
 	}
 	return nil
 }

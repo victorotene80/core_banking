@@ -240,6 +240,7 @@ func (a *Adapter) ParseDisbursementWebhook(
 		AmountMinor: int64(wh.EventData.Amount * 100),
 		FeeMinor:    int64(wh.EventData.Fee * 100),
 		Currency:    currency,
+		Comment:     wh.EventData.Narration,
 	}, nil
 }
 
@@ -272,4 +273,62 @@ func normaliseMonnifyStatus(s string) enums.ProviderTransferStatus {
 	default:
 		return enums.ProviderTransferPending
 	}
+}
+
+func (a *Adapter) ParseCollectionWebhook(
+    payload []byte,
+    signature string,
+) (*contracts.CollectionWebhookResult, error) {
+    if err := a.verifyWebhookSignature(payload, signature); err != nil {
+        return nil, err
+    }
+
+    var wh response.CollectionWebhookPayload
+    if err := infhttp.UnmarshalJSON(payload, &wh); err != nil {
+        return nil, fmt.Errorf("monnify collection webhook: unmarshal: %w", err)
+    }
+
+    if wh.EventData.PaymentStatus != "PAID" {
+        return nil, fmt.Errorf("monnify collection webhook: non-PAID status %q", wh.EventData.PaymentStatus)
+    }
+
+    currency, err := vo.NewCurrencyCode(wh.EventData.Currency)
+    if err != nil {
+        return nil, fmt.Errorf("monnify collection webhook: invalid currency: %w", err)
+    }
+
+    return &contracts.CollectionWebhookResult{
+        EventType:        wh.EventType,
+        TransactionRef:   wh.EventData.TransactionReference,
+        AccountReference: wh.EventData.Product.Reference, // matches your virtual account reference
+        AmountMinor:      int64(wh.EventData.AmountPaid * 100),
+        SettledMinor:     int64(wh.EventData.SettlementAmount * 100),
+        Currency:         currency,
+        AccountNumber:    wh.EventData.AccountDetails.AccountNumber,
+        BankCode:         wh.EventData.AccountDetails.BankCode,
+    }, nil
+}
+
+func (a *Adapter) GetWalletBalance(ctx context.Context, accountNumber string) (int64, error) {
+    headers, err := a.authHeader(ctx)
+    if err != nil {
+        return 0, fmt.Errorf("monnify GetWalletBalance: auth: %w", err)
+    }
+
+    var resp response.WalletBalanceResponse
+    if err := a.httpClient.Get(ctx, infhttp.GetRequest{
+        BaseURL:  a.cfg.BaseURL,
+        Endpoint: a.cfg.WalletBalanceEndpoint,
+        Query:    map[string]string{"accountNumber": accountNumber},
+        Headers:  headers,
+    }, &resp); err != nil {
+        return 0, fmt.Errorf("monnify GetWalletBalance: http: %w", err)
+    }
+
+    if !resp.RequestSuccessful {
+        return 0, fmt.Errorf("monnify GetWalletBalance: [%s]: %s",
+            resp.ResponseCode, resp.ResponseMessage)
+    }
+
+    return int64(resp.ResponseBody.AvailableBalance * 100), nil
 }

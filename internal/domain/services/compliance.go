@@ -11,11 +11,10 @@ import (
 )
 
 type ScreeningInput struct {
-	Customer     *aggregates.Customer
-	Wallets      []*aggregates.Wallet
-	Record       entities.ScreeningRecord
-	NewAMLCaseID string
-	// (e.g. AML-2024-001234).  Ignored when no case is opened.
+	Customer         *aggregates.Customer
+	Wallets          []*aggregates.Wallet
+	Record           entities.ScreeningRecord
+	NewAMLCaseID     string
 	NewAMLAlertRef   string
 	TriggeredByTxnID *string
 }
@@ -30,9 +29,8 @@ type ScreeningOutcome struct {
 	Action              enums.ScreeningAction
 }
 
-
 type ComplianceScreeningService struct{}
- 
+
 func NewComplianceScreeningService() *ComplianceScreeningService {
 	return &ComplianceScreeningService{}
 }
@@ -63,7 +61,6 @@ func (s *ComplianceScreeningService) ProcessTransactionScreen(
 	}
 	return s.process(in, "trigger")
 }
-
 
 func (s *ComplianceScreeningService) process(
 	in ScreeningInput,
@@ -126,9 +123,9 @@ func (s *ComplianceScreeningService) ApplySanctionHit(
 	cust *aggregates.Customer,
 	wallets []*aggregates.Wallet,
 	record entities.ScreeningRecord,
-	existingCase *aggregates.AMLCase, 
-	newCaseID string, 
-	newAlertRef string, 
+	existingCase *aggregates.AMLCase,
+	newCaseID string,
+	newAlertRef string,
 	triggeredByTxnID *string,
 ) (*ScreeningOutcome, error) {
 	if cust == nil {
@@ -187,7 +184,6 @@ func (s *ComplianceScreeningService) ApplySanctionHit(
 
 	return out, nil
 }
-
 
 func (s *ComplianceScreeningService) LiftSanctionFalsePositive(
 	cust *aggregates.Customer,
@@ -266,7 +262,7 @@ func (s *ComplianceScreeningService) openAMLCase(
 	amlCase := aggregates.NewComplianceAggregate(caseID, alertRef, cust.ID(), ruleTriggered, description)
 
 	if txnID != nil {
-		walletID := cust.ID() 
+		walletID := cust.ID()
 		amlCase.SetContext(&walletID, txnID, nil)
 	}
 
@@ -335,4 +331,3 @@ func isHighRiskList(list string) bool {
 	}
 	return highRisk[list]
 }
-

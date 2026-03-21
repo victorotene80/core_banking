@@ -50,7 +50,8 @@ func (e *JournalEntry) WalletID() *string    { return e.walletID }
 func (e *JournalEntry) Narration() string    { return e.narration }
 func (e *JournalEntry) IsGLEntry() bool      { return e.glAccountID != nil }
 func (e *JournalEntry) IsWalletEntry() bool  { return e.walletID != nil }
-
+func (e *JournalEntry) BalanceBefore() *vo.Money { return e.balanceBefore }
+func (e *JournalEntry) BalanceAfter() *vo.Money { return e.balanceAfter }
 func (e *JournalEntry) SetNarration(n string) { e.narration = n }
 
 func (e *JournalEntry) SetFX(baseAmount vo.Money, rate float64) {

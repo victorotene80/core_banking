@@ -15,7 +15,7 @@ type SettlementAccount struct {
 	providerBalance vo.Money // as reported by the partner
 	balanceAsOf     *time.Time
 	shadowBalance   vo.Money // sum of all wallet ledger balances
-	glAccountID     *string
+	glAccountID     *vo.GLCode
 	isActive        bool
 	createdAt       time.Time
 	updatedAt       time.Time
@@ -24,7 +24,7 @@ type SettlementAccount struct {
 func NewSettlementAccount(
 	id, providerID, accountNumber, accountName string,
 	currency vo.CurrencyCode,
-	glAccountID *string,
+	glAccountID *vo.GLCode,
 ) *SettlementAccount {
 	now := time.Now().UTC()
 	return &SettlementAccount{
@@ -38,9 +38,16 @@ func NewSettlementAccount(
 	}
 }
 
-func (s *SettlementAccount) ID() string                { return s.id }
-func (s *SettlementAccount) ProviderID() string        { return s.providerID }
-func (s *SettlementAccount) AccountNumber() string     { return s.accountNumber }
+func (s *SettlementAccount) ID() string            { return s.id }
+func (s *SettlementAccount) ProviderID() string    { return s.providerID }
+func (s *SettlementAccount) AccountNumber() string { return s.accountNumber }
+func (s *SettlementAccount) AccountName() string   { return s.accountName }
+func (s *SettlementAccount) GLAccountID() string {
+	if s.glAccountID == nil {
+		return ""
+	}
+	return string(*s.glAccountID)
+}
 func (s *SettlementAccount) Currency() vo.CurrencyCode { return s.currency }
 func (s *SettlementAccount) ProviderBalance() vo.Money { return s.providerBalance }
 func (s *SettlementAccount) ShadowBalance() vo.Money   { return s.shadowBalance }

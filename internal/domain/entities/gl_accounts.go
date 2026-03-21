@@ -10,14 +10,14 @@ import (
 )
 
 type GLAccount struct {
-	id          string
-	glCode      vo.GLCode
-	name        string
-	description string
-	parentID    *string
-	level       int
-	accountType enums.GLAccountType
-	//balanceType    enums.BalanceType
+	id             string
+	glCode         vo.GLCode
+	name           string
+	description    string
+	parentID       *string
+	level          int
+	accountType    enums.GLAccountType
+	balanceType    enums.BalanceType
 	currencyCode   *vo.CurrencyCode
 	isLeaf         bool
 	isSystem       bool
@@ -60,6 +60,23 @@ func (g *GLAccount) IsSystem() bool                   { return g.isSystem }
 func (g *GLAccount) IsActive() bool                   { return g.isActive }
 func (g *GLAccount) CurrentBalance() vo.Money         { return g.currentBalance }
 func (g *GLAccount) LastPostedAt() *time.Time         { return g.lastPostedAt }
+func (g *GLAccount) RestoreCurrentBalance(balance vo.Money) {
+	g.currentBalance = balance
+}
+func (g *GLAccount) RestoreIsActive(active bool) {
+	g.isActive = active
+}
+func (g *GLAccount) RestoreLastPostedAt(t *time.Time) {
+	g.lastPostedAt = t
+}
+func (g *GLAccount) RestoreTimestamps(createdAt, updatedAt time.Time) {
+	g.createdAt = createdAt
+	g.updatedAt = updatedAt
+}
+
+func (g *GLAccount) RestoreBalanceType(bt enums.BalanceType) {
+	g.balanceType = bt
+}
 
 func (g *GLAccount) CanPost() error {
 	if !g.isLeaf {

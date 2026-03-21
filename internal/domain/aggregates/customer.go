@@ -5,42 +5,42 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/victorotene80/core_banking/internal/domain/events/types"
 	"github.com/victorotene80/core_banking/internal/domain/entities"
 	"github.com/victorotene80/core_banking/internal/domain/enums"
+	"github.com/victorotene80/core_banking/internal/domain/events/types"
 	vo "github.com/victorotene80/core_banking/internal/domain/valueobjects"
 )
 
 type Customer struct {
 	*AggregateRoot
 
-	customerNumber      vo.CustomerNumber
-	partyID             string
-	party               *entities.Party
-	status              enums.CustomerStatus
-	kycTier             vo.KYCTier
-	kycUpgradedAt       *time.Time
-	kycExpiresAt        *time.Time
-	riskRating          vo.RiskRating
-	riskReviewedAt      *time.Time
-	isPEP               bool
-	isSanctioned        bool
-	referralCode        *vo.CustomerNumber
-	referredByID        *string
-	acquisitionChannel  string
-	onboardedAt         *time.Time
-	appVersionAtSignup  string
-	deviceFingerprint   string
-	suspendedAt         *time.Time
-	suspensionReason    string
-	closedAt            *time.Time
-	closeReason         string
-	addresses           []entities.AddressRecord
-	documents           []entities.IdentityDocument
-	nextOfKin           []entities.NextOfKin
-	createdAt           time.Time
-	updatedAt           time.Time
-	deletedAt           *time.Time
+	customerNumber     vo.CustomerNumber
+	partyID            string
+	party              *entities.Party
+	status             enums.CustomerStatus
+	kycTier            vo.KYCTier
+	kycUpgradedAt      *time.Time
+	kycExpiresAt       *time.Time
+	riskRating         vo.RiskRating
+	riskReviewedAt     *time.Time
+	isPEP              bool
+	isSanctioned       bool
+	referralCode       *vo.CustomerNumber
+	referredByID       *string
+	acquisitionChannel string
+	onboardedAt        *time.Time
+	appVersionAtSignup string
+	deviceFingerprint  string
+	suspendedAt        *time.Time
+	suspensionReason   string
+	closedAt           *time.Time
+	closeReason        string
+	addresses          []entities.AddressRecord
+	documents          []entities.IdentityDocument
+	nextOfKin          []entities.NextOfKin
+	createdAt          time.Time
+	updatedAt          time.Time
+	deletedAt          *time.Time
 }
 
 func NewCustomerAggregate(
@@ -51,7 +51,7 @@ func NewCustomerAggregate(
 	now := time.Now().UTC()
 
 	c := &Customer{
-		AggregateRoot: NewAggregateRoot(id, 0),
+		AggregateRoot:  NewAggregateRoot(id, 0),
 		customerNumber: customerNumber,
 		partyID:        party.ID(),
 		party:          party,
@@ -105,30 +105,31 @@ func ReconstituteCustomerAggregate(
 	}
 }
 
-func (c *Customer) CustomerNumber() vo.CustomerNumber          { return c.customerNumber }
-func (c *Customer) PartyID() string                            { return c.partyID }
-func (c *Customer) Party() *entities.Party                     { return c.party }
-func (c *Customer) Status() enums.CustomerStatus               { return c.status }
-func (c *Customer) KYCTier() vo.KYCTier                        { return c.kycTier }
-func (c *Customer) KYCUpgradedAt() *time.Time                  { return c.kycUpgradedAt }
-func (c *Customer) KYCExpiresAt() *time.Time                   { return c.kycExpiresAt }
-func (c *Customer) RiskRating() vo.RiskRating                  { return c.riskRating }
-func (c *Customer) IsPEP() bool                                { return c.isPEP }
-func (c *Customer) IsSanctioned() bool                         { return c.isSanctioned }
-func (c *Customer) ReferralCode() *vo.CustomerNumber           { return c.referralCode }
-func (c *Customer) ReferredByID() *string                      { return c.referredByID }
-func (c *Customer) AcquisitionChannel() string                 { return c.acquisitionChannel }
-func (c *Customer) OnboardedAt() *time.Time                    { return c.onboardedAt }
-func (c *Customer) SuspendedAt() *time.Time                    { return c.suspendedAt }
-func (c *Customer) SuspensionReason() string                   { return c.suspensionReason }
-func (c *Customer) ClosedAt() *time.Time                       { return c.closedAt }
-func (c *Customer) CloseReason() string                        { return c.closeReason }
-func (c *Customer) Addresses() []entities.AddressRecord        { return c.addresses }
-func (c *Customer) Documents() []entities.IdentityDocument     { return c.documents }
-func (c *Customer) NextOfKin() []entities.NextOfKin            { return c.nextOfKin }
-func (c *Customer) CreatedAt() time.Time                       { return c.createdAt }
-func (c *Customer) UpdatedAt() time.Time                       { return c.updatedAt }
-func (c *Customer) IsDeleted() bool                            { return c.deletedAt != nil }
+func (c *Customer) CustomerNumber() vo.CustomerNumber      { return c.customerNumber }
+func (c *Customer) PartyID() string                        { return c.partyID }
+func (c *Customer) Party() *entities.Party                 { return c.party }
+func (c *Customer) Status() enums.CustomerStatus           { return c.status }
+func (c *Customer) KYCTier() vo.KYCTier                    { return c.kycTier }
+func (c *Customer) KYCUpgradedAt() *time.Time              { return c.kycUpgradedAt }
+func (c *Customer) KYCExpiresAt() *time.Time               { return c.kycExpiresAt }
+func (c *Customer) RiskRating() vo.RiskRating              { return c.riskRating }
+func (c *Customer) IsPEP() bool                            { return c.isPEP }
+func (c *Customer) IsSanctioned() bool                     { return c.isSanctioned }
+func (c *Customer) ReferralCode() *vo.CustomerNumber       { return c.referralCode }
+func (c *Customer) ReferredByID() *string                  { return c.referredByID }
+func (c *Customer) AcquisitionChannel() string             { return c.acquisitionChannel }
+func (c *Customer) OnboardedAt() *time.Time                { return c.onboardedAt }
+func (c *Customer) SuspendedAt() *time.Time                { return c.suspendedAt }
+func (c *Customer) SuspensionReason() string               { return c.suspensionReason }
+func (c *Customer) ClosedAt() *time.Time                   { return c.closedAt }
+func (c *Customer) CloseReason() string                    { return c.closeReason }
+func (c *Customer) Addresses() []entities.AddressRecord    { return c.addresses }
+func (c *Customer) Documents() []entities.IdentityDocument { return c.documents }
+func (c *Customer) NextOfKin() []entities.NextOfKin        { return c.nextOfKin }
+func (c *Customer) CreatedAt() time.Time                   { return c.createdAt }
+func (c *Customer) UpdatedAt() time.Time                   { return c.updatedAt }
+func (c *Customer) IsDeleted() bool                        { return c.deletedAt != nil }
+func (c *Customer) Email() vo.Email                        { return c.Party().Email() }
 
 func (c *Customer) CanTransact() error {
 	if c.isSanctioned {
@@ -138,6 +139,43 @@ func (c *Customer) CanTransact() error {
 		return fmt.Errorf("customer status %q does not permit transactions", c.status)
 	}
 	return nil
+}
+
+func (c *Customer) RestoreKYCDates(upgradedAt, expiresAt *time.Time) {
+	c.kycUpgradedAt = upgradedAt
+	c.kycExpiresAt = expiresAt
+}
+
+func (c *Customer) RestoreRiskReviewedAt(t *time.Time) {
+	c.riskReviewedAt = t
+}
+
+func (c *Customer) RestoreReferral(referralCode *vo.CustomerNumber, referredByID *string) {
+	c.referralCode = referralCode
+	c.referredByID = referredByID
+}
+
+func (c *Customer) RestoreAcquisition(channel string) {
+	c.acquisitionChannel = channel
+}
+
+func (c *Customer) RestoreOnboardedAt(t *time.Time) {
+	c.onboardedAt = t
+}
+
+func (c *Customer) RestoreDeviceInfo(appVersion, fingerprint string) {
+	c.appVersionAtSignup = appVersion
+	c.deviceFingerprint = fingerprint
+}
+
+func (c *Customer) RestoreSuspension(suspendedAt *time.Time, reason string) {
+	c.suspendedAt = suspendedAt
+	c.suspensionReason = reason
+}
+
+func (c *Customer) RestoreClosure(closedAt *time.Time, reason string) {
+	c.closedAt = closedAt
+	c.closeReason = reason
 }
 
 // CanTransactAtTier checks that the customer meets a minimum KYC tier requirement.

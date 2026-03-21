@@ -92,6 +92,35 @@ func (a *AMLCase) AssignedTo() *string                          { return a.assig
 func (a *AMLCase) SAR() *entities.SAR                           { return a.sar }
 func (a *AMLCase) SARID() *string                               { return a.sarID }
 func (a *AMLCase) ScreeningRecords() []entities.ScreeningRecord { return a.screeningRecords }
+func (a *AMLCase) CreatedAt() time.Time                         { return a.createdAt }
+func (a *AMLCase) UpdatedAt() time.Time                         { return a.updatedAt }
+func (a *AMLCase) WalletTxnID() *string                         { return a.walletTxnID }
+func (a *AMLCase) AssignedAt() *time.Time                       { return a.assignedAt }
+func (a *AMLCase) ResolvedAt() *time.Time                       { return a.resolvedAt }
+func (a *AMLCase) ResolvedBy() *string                          { return a.resolvedBy }
+func (a *AMLCase) ResolutionNotes() string                      { return a.resolutionNotes }
+func (a *AMLCase) Description() string                          { return a.description }
+
+func (a *AMLCase) RestoreContext(walletID, walletTxnID *string, riskScore *float64) {
+	a.walletID = walletID
+	a.walletTxnID = walletTxnID
+	a.riskScore = riskScore
+}
+
+func (a *AMLCase) RestoreAssignment(assignedTo *string, assignedAt *time.Time) {
+	a.assignedTo = assignedTo
+	a.assignedAt = assignedAt
+}
+
+func (a *AMLCase) RestoreResolution(resolvedAt *time.Time, resolvedBy *string, notes string) {
+	a.resolvedAt = resolvedAt
+	a.resolvedBy = resolvedBy
+	a.resolutionNotes = notes
+}
+
+func (a *AMLCase) RestoreSARID(sarID *string) {
+	a.sarID = sarID
+}
 
 func (a *AMLCase) SetContext(walletID, walletTxnID *string, riskScore *float64) {
 	a.walletID = walletID

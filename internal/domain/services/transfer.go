@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/victorotene80/core_banking/internal/domain/aggregates"
 	entities "github.com/victorotene80/core_banking/internal/domain/entities"
 	"github.com/victorotene80/core_banking/internal/domain/enums"
@@ -23,7 +24,7 @@ type TransferInput struct {
 	// Optional: idempotency / tracing IDs for the transition history events.
 	// Index 0 = initiated→pending event, Index 1 = pending→processing event.
 	TransitionEventIDs [2]string
-	//PINProof           string 
+	//PINProof           string
 }
 
 type TransferResult struct {
@@ -46,8 +47,7 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 
 	if in.Source.Currency() != in.Destination.Currency() {
 		return nil, fmt.Errorf(
-			"TransferService only handles same-currency transfers; "+
-				"source=%s destination=%s — use FXConversionService instead",
+			"TransferService only handles same-currency transfers; source=%s destination=%s — use FXConversionService instead",
 			in.Source.Currency(), in.Destination.Currency(),
 		)
 	}
@@ -86,6 +86,20 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 
 	in.Payment.SetNarration(in.Narration)
 
+	sourceBefore := in.Source.LedgerBalance()
+	sourceAfter, err := sourceBefore.Subtract(in.Amount)
+	if err != nil {
+		_ = in.Payment.Transition(vo.PayFailed, "source balance projection failed", nil, "")
+		return nil, fmt.Errorf("compute source projected balance: %w", err)
+	}
+
+	destBefore := in.Destination.LedgerBalance()
+	destAfter, err := destBefore.Add(in.Amount)
+	if err != nil {
+		_ = in.Payment.Transition(vo.PayFailed, "destination balance projection failed", nil, "")
+		return nil, fmt.Errorf("compute destination projected balance: %w", err)
+	}
+
 	debitEntry := *entities.NewWalletJournalEntry(
 		in.EntryIDs[0], in.Journal.ID(),
 		1, enums.Debit,
@@ -93,7 +107,7 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 		in.Amount,
 	)
 	debitEntry.SetNarration(in.Narration)
-	debitEntry.SetBalances(in.Source.LedgerBalance(), in.Source.LedgerBalance())
+	debitEntry.SetBalances(sourceBefore, sourceAfter)
 
 	creditEntry := *entities.NewWalletJournalEntry(
 		in.EntryIDs[1], in.Journal.ID(),
@@ -102,7 +116,7 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 		in.Amount,
 	)
 	creditEntry.SetNarration(in.Narration)
-	creditEntry.SetBalances(in.Destination.LedgerBalance(), in.Destination.LedgerBalance())
+	creditEntry.SetBalances(destBefore, destAfter)
 
 	if err := in.Journal.AddEntry(debitEntry); err != nil {
 		_ = in.Payment.Transition(vo.PayFailed, "journal construction failed", nil, "")
@@ -111,17 +125,6 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 	if err := in.Journal.AddEntry(creditEntry); err != nil {
 		_ = in.Payment.Transition(vo.PayFailed, "journal construction failed", nil, "")
 		return nil, fmt.Errorf("failed to add credit journal entry: %w", err)
-	}
-
-	if err := in.Source.ApplyDebit(in.Amount); err != nil {
-		_ = in.Payment.Transition(vo.PayFailed, "debit application failed", nil, "")
-		return nil, fmt.Errorf("failed to apply debit to source wallet: %w", err)
-	}
-
-	if err := in.Destination.ApplyCredit(in.Amount); err != nil {
-		_ = in.Source.ApplyCredit(in.Amount)
-		_ = in.Payment.Transition(vo.PayFailed, "credit application failed", nil, "")
-		return nil, fmt.Errorf("failed to apply credit to destination wallet: %w", err)
 	}
 
 	return &TransferResult{
@@ -147,7 +150,7 @@ func (s *TransferService) Execute(in TransferInput) (*TransferResult, error) {
 //   - reversingEntryIDs:  two caller-generated UUIDs for the reversal entries.
 //   - reversingJournal:   a blank ledger.Journal created by the caller.
 //   - reason:             human-readable reason for the reversal.
-func (s *TransferService) Reverse(
+/*func (s *TransferService) Reverse(
 	result *TransferResult,
 	reversingJournal *aggregates.Journal,
 	reversingEntryIDs [2]string,
@@ -209,6 +212,87 @@ func (s *TransferService) Reverse(
 	}
 	if err := result.Source.ApplyCredit(amount); err != nil {
 		_ = result.Destination.ApplyCredit(amount) // restore in-memory state
+		return fmt.Errorf("failed to restore debit on source wallet: %w", err)
+	}
+
+	return nil
+}*/
+
+func (s *TransferService) Reverse(
+	result *TransferResult,
+	reversingJournal *aggregates.Journal,
+	reversingEntryIDs [2]string,
+	reason string,
+	reversedByUserID *string,
+) error {
+	if result == nil {
+		return errors.New("TransferService.Reverse: result is nil")
+	}
+	if reversingJournal == nil {
+		return errors.New("TransferService.Reverse: reversingJournal is nil")
+	}
+
+	amount := result.Payment.Amount()
+
+	if err := result.Destination.GuardDebit(amount); err != nil {
+		return fmt.Errorf("reversal guard failed — destination wallet cannot be debited: %w", err)
+	}
+
+	// ── Fixed: explicit reversible-state set instead of the broken IsFinal() logic ──
+	// Old code:
+	//   if !result.Payment.Status().IsFinal() ||
+	//      result.Payment.Status() == vo.PayCompleted ||
+	//      result.Payment.Status() == vo.PayProcessing {
+	//
+	// That was broken because IsFinal() already includes PayCompleted, making the
+	// second OR redundant, and the whole condition was true for almost every status.
+	// The intent is: only attempt the transition when the payment is in a state
+	// that CanTransitionTo(PayReversed). Let the FSM be the single source of truth.
+
+	if result.Payment.Status().CanTransitionTo(vo.PayReversed) {
+		// Fixed: always pass a real event ID — empty string causes silent dedup
+		// collisions in the status_history ON CONFLICT DO NOTHING path.
+		if err := result.Payment.Transition(
+			vo.PayReversed, reason, reversedByUserID, uuid.NewString(),
+		); err != nil {
+			return fmt.Errorf("cannot transition payment to reversed: %w", err)
+		}
+	}
+	// If the payment is already PayReversed (idempotent retry), skip the transition
+	// but still rebuild the journal entries so the caller can persist them.
+
+	debitEntry := *entities.NewWalletJournalEntry(
+		reversingEntryIDs[0], reversingJournal.ID(),
+		1, enums.Debit,
+		result.Destination.ID(),
+		amount,
+	)
+	debitEntry.SetNarration("REVERSAL: " + reason)
+
+	creditEntry := *entities.NewWalletJournalEntry(
+		reversingEntryIDs[1], reversingJournal.ID(),
+		2, enums.Credit,
+		result.Source.ID(),
+		amount,
+	)
+	creditEntry.SetNarration("REVERSAL: " + reason)
+
+	if err := reversingJournal.AddEntry(debitEntry); err != nil {
+		return fmt.Errorf("failed to add reversal debit entry: %w", err)
+	}
+	if err := reversingJournal.AddEntry(creditEntry); err != nil {
+		return fmt.Errorf("failed to add reversal credit entry: %w", err)
+	}
+
+	if err := result.Journal.Reverse(reversingJournal.ID()); err != nil {
+		return fmt.Errorf("failed to mark original journal as reversed: %w", err)
+	}
+
+	if err := result.Destination.ApplyDebit(amount); err != nil {
+		return fmt.Errorf("failed to reverse credit on destination wallet: %w", err)
+	}
+	if err := result.Source.ApplyCredit(amount); err != nil {
+		_ = result.Destination.ApplyCredit(amount) // restore in-memory state on partial failure
 		return fmt.Errorf("failed to restore debit on source wallet: %w", err)
 	}
 

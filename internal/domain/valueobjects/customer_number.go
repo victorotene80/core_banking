@@ -1,17 +1,21 @@
 package valueobjects
 
 import (
+	"fmt"
 	"strings"
+	"time"
 
-	"github.com/victorotene80/core_banking/internal/domain"
+	"github.com/google/uuid"
 )
 
 type CustomerNumber string
 
-func NewCustomerNumber(s string) (CustomerNumber, error) {
-	if len(s) != 13 || !strings.HasPrefix(s, "NBK") {
-		return "", domain.ErrInvalidCustomerNo
-	}
-	return CustomerNumber(s), nil
+func NewCustomerNumber() CustomerNumber {
+	return CustomerNumber(fmt.Sprintf(
+		"NBK%s%s",
+		time.Now().UTC().Format("20060102"),
+		strings.ToUpper(uuid.NewString()[:8]),
+	))
 }
+
 func (c CustomerNumber) String() string { return string(c) }

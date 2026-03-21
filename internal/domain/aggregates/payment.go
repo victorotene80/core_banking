@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/victorotene80/core_banking/internal/domain/enums"
 	types "github.com/victorotene80/core_banking/internal/domain/events/types"
 	vo "github.com/victorotene80/core_banking/internal/domain/valueobjects"
@@ -11,60 +12,47 @@ import (
 
 type Payment struct {
 	*AggregateRoot
-
-	paymentRef vo.PaymentRef
-	direction  enums.PaymentDirection
-	channelID  string
-	status     vo.PaymentStatus
-
-	debitWalletID  *string
-	creditWalletID *string
-	customerID     *string
-
+	paymentRef          vo.PaymentRef
+	direction           enums.PaymentDirection
+	channelID           string
+	status              vo.PaymentStatus
+	debitWalletID       *string
+	creditWalletID      *string
+	customerID          *string
 	beneficiaryName     string
 	beneficiaryAccount  string
 	beneficiaryBankCode string
 	beneficiaryBankName string
-
-	currency         vo.CurrencyCode
-	amount           vo.Money
-	feeAmount        vo.Money
-	vatAmount        vo.Money
-	totalDebitAmount vo.Money
-
-	isCrossCurrency bool
-	creditCurrency  *vo.CurrencyCode
-	fxRate          *float64
-	creditAmount    *vo.Money
-
-	narration string
-
-	initiatedBy *string
-	channel     string
-	deviceID    string
-	ipAddress   string
-
-	providerRef string
-	externalRef string
-
-	submittedAt   *time.Time
-	completedAt   *time.Time
-	failedAt      *time.Time
-	failureReason string
-	retryCount    int
-
-	journalID *string
-
-	rawRequest  map[string]any
-	rawResponse map[string]any
-
-	valueDate time.Time
-	metadata  map[string]any
-
-	statusHistory []types.PaymentStatusEvent
-	pinVerifiedAt *time.Time
-	createdAt     time.Time
-	updatedAt     time.Time
+	currency            vo.CurrencyCode
+	amount              vo.Money
+	feeAmount           vo.Money
+	vatAmount           vo.Money
+	totalDebitAmount    vo.Money
+	isCrossCurrency     bool
+	creditCurrency      *vo.CurrencyCode
+	fxRate              *float64
+	creditAmount        *vo.Money
+	narration           string
+	initiatedBy         *string
+	channel             string
+	deviceID            string
+	ipAddress           string
+	providerRef         string
+	externalRef         string
+	submittedAt         *time.Time
+	completedAt         *time.Time
+	failedAt            *time.Time
+	failureReason       string
+	retryCount          int
+	journalID           *string
+	rawRequest          map[string]any
+	rawResponse         map[string]any
+	valueDate           time.Time
+	metadata            map[string]any
+	statusHistory       []types.PaymentStatusEvent
+	pinVerifiedAt       *time.Time
+	createdAt           time.Time
+	updatedAt           time.Time
 }
 
 func NewPaymentAggregate(
@@ -160,6 +148,13 @@ func (p *Payment) ValueDate() time.Time                      { return p.valueDat
 func (p *Payment) StatusHistory() []types.PaymentStatusEvent { return p.statusHistory }
 func (p *Payment) CompletedAt() *time.Time                   { return p.completedAt }
 func (p *Payment) FailedAt() *time.Time                      { return p.failedAt }
+func (p *Payment) SetExternalRef(ref string) {
+	p.externalRef = ref
+}
+func (p *Payment) SetProviderRef(ref string) {
+	p.providerRef = ref
+	p.updatedAt = time.Now().UTC()
+}
 
 func (p *Payment) Transition(
 	next vo.PaymentStatus,
@@ -213,7 +208,7 @@ func (p *Payment) Transition(
 }
 
 func (p *Payment) RequiresPINVerification() bool {
-    return p.direction == enums.DirectionOutbound
+	return p.direction == enums.DirectionOutbound
 }
 
 func (p *Payment) RecordPINVerified() {
@@ -235,7 +230,17 @@ func (p *Payment) Submit(providerRef string) error {
 }
 
 func (p *Payment) Complete(journalID, externalRef string) error {
-	if err := p.Transition(vo.PayCompleted, "payment completed", nil, ""); err != nil {
+	// Guard: only a pending or processing payment can be completed
+	// via the callback path (outbound). For inbound we use LinkJournal
+	// directly after transitioning, so this path is outbound-only.
+	if p.status != vo.PayPending && p.status != vo.PayProcessing {
+		return fmt.Errorf(
+			"payment %s cannot be completed from status %s",
+			p.paymentRef, p.status,
+		)
+	}
+
+	if err := p.Transition(vo.PayCompleted, "payment completed", nil, uuid.NewString()); err != nil {
 		return err
 	}
 
@@ -251,10 +256,6 @@ func (p *Payment) Complete(journalID, externalRef string) error {
 	))
 
 	return nil
-}
-
-func (p *Payment) Fail(reason string) error {
-	return p.Transition(vo.PayFailed, reason, nil, "")
 }
 
 func (p *Payment) IncrementRetry() {
@@ -289,6 +290,13 @@ func (p *Payment) SetCrossCurrency(
 	p.creditAmount = &creditAmount
 }
 
+func (p *Payment) Fail(reason string) error {
+	if err := p.Transition(vo.PayFailed, reason, nil, uuid.NewString()); err != nil {
+		return fmt.Errorf("fail payment: %w", err)
+	}
+	return nil
+}
+
 func (p *Payment) SetInitiationContext(initiatedBy, channel, deviceID, ip string) {
 	p.initiatedBy = &initiatedBy
 	p.channel = channel
@@ -302,4 +310,9 @@ func (p *Payment) SetNarration(narration string) {
 
 func (p *Payment) LoadChildren(history []types.PaymentStatusEvent) {
 	p.statusHistory = history
+}
+
+func (p *Payment) LinkJournal(journalID string) {
+	p.journalID = &journalID
+	p.updatedAt = time.Now().UTC()
 }

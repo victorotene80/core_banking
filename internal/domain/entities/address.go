@@ -2,14 +2,13 @@ package entities
 
 import (
 	"time"
-
 	vo "github.com/victorotene80/core_banking/internal/domain/valueobjects"
 )
 
 type AddressRecord struct {
 	id        string
 	partyID   string
-	address   vo.Address 
+	address   vo.Address
 	createdAt time.Time
 	updatedAt time.Time
 }

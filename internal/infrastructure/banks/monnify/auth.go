@@ -11,9 +11,12 @@ import (
 
 	"github.com/victorotene80/core_banking/internal/application/contracts"
 	infraErrors "github.com/victorotene80/core_banking/internal/infrastructure"
-	infhttp "github.com/victorotene80/core_banking/internal/infrastructure/http"
 	"github.com/victorotene80/core_banking/internal/infrastructure/banks/monnify/response"
+	"github.com/victorotene80/core_banking/internal/infrastructure/persistence/cache"
+	infhttp "github.com/victorotene80/core_banking/internal/infrastructure/http"
 )
+
+var _ contracts.Cache[string, CachedToken] = (*cache.RedisCache[string, CachedToken])(nil)
 
 func (a *Adapter) getBearerToken(ctx context.Context) (string, error) {
 	now := time.Now().UTC()
@@ -51,7 +54,7 @@ func (a *Adapter) createToken(ctx context.Context) (*CachedToken, error) {
 		BaseURL:     a.cfg.BaseURL,
 		Endpoint:    a.cfg.LoginEndpoint,
 		ContentType: "application/x-www-form-urlencoded",
-		Body:     strings.NewReader(form.Encode()),
+		Body:        strings.NewReader(form.Encode()),
 		Headers: map[string]string{
 			"Authorization": "Basic " + base64.StdEncoding.EncodeToString(
 				[]byte(a.cfg.APIKey+":"+a.cfg.SecretKey),
@@ -85,5 +88,3 @@ func (a *Adapter) createToken(ctx context.Context) (*CachedToken, error) {
 		ExpiresAt:   time.Now().UTC().Add(expiresIn),
 	}, nil
 }
-
-var _ contracts.Cache[string, CachedToken] = nil
